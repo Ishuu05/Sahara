@@ -1,0 +1,84 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 0. Default Deny Catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Helper Primitives
+    function isSignedIn() { return request.auth != null; }
+    function isOwner(userId) { return isSignedIn() && request.auth.uid == userId; }
+    function isVerified() { return request.auth.token.email_verified == true; }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isValidId(id) { return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); }
+    
+    function isGov() {
+      return isSignedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'government';
+    }
+
+    // 1. Users Collection
+    match /users/{userId} {
+      function isValidUser(data) {
+        return data.keys().hasAll(['uid', 'name', 'role']) &&
+               data.uid is string && data.uid.size() <= 64 &&
+               data.name is string && data.name.size() <= 100 &&
+               data.role in ['civilian', 'government'] &&
+               data.email is string && data.email.size() <= 100;
+      }
+
+      allow read: if isSignedIn();
+      allow create: if isOwner(userId) && isValidUser(incoming());
+      allow update: if isOwner(userId) && isValidUser(incoming()) && 
+                    incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'state', 'district', 'language', 'accessibilityPrefs']);
+    }
+
+    // 2. SOS Alerts
+    match /sosAlerts/{alertId} {
+      function isValidSOS(data) {
+        return data.keys().hasAll(['uid', 'lat', 'lng', 'status']) &&
+               data.uid == request.auth.uid &&
+               data.lat is number && data.lng is number &&
+               data.status in ['active', 'resolved'];
+      }
+
+      allow read: if isGov() || isOwner(resource.data.uid);
+      allow create: if isSignedIn() && isValidSOS(incoming()) && isValidId(alertId);
+      allow update: if (isOwner(existing().uid) || isGov()) && 
+                    incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+    }
+
+    // 3. Infrastructure Reports
+    match /infrastructureReports/{reportId} {
+      function isValidReport(data) {
+        return data.keys().hasAll(['submitterId', 'type', 'status']) &&
+               data.submitterId == request.auth.uid &&
+               data.status == 'pending';
+      }
+
+      allow list: if isSignedIn() && (isGov() || resource.data.submitterId == request.auth.uid);
+      allow get: if isSignedIn();
+      allow create: if isSignedIn() && isValidReport(incoming()) && isValidId(reportId);
+      allow update: if isGov() && incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+    }
+
+    // 4. Broadcasts
+    match /broadcasts/{broadcastId} {
+      allow read: if isSignedIn();
+      allow write: if isGov();
+    }
+    
+    // 5. Active Disasters
+    match /activeDisasters/{disasterId} {
+      allow read: if isSignedIn();
+      allow write: if isGov();
+    }
+    
+    // 6. Resources
+    match /resources/{resourceId} {
+      allow read: if isSignedIn();
+      allow write: if isGov();
+    }
+  }
+}

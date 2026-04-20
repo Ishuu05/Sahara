@@ -1,0 +1,9 @@
+{
+  "apiKey": "placeholder-dev-key",
+  "authDomain": "sahara-dev.firebaseapp.com",
+  "projectId": "sahara-dev",
+  "storageBucket": "sahara-dev.firebasestorage.app",
+  "messagingSenderId": "0000000000",
+  "appId": "1:0000000000:web:0000000000",
+  "measurementId": "G-0000000000"
+}

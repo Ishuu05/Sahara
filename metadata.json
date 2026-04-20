@@ -1,0 +1,14 @@
+{
+  "name": "Sahara",
+  "description": "An AI-powered disaster response platform connecting Indian civilians and government officials in real time. Features emergency SOS, AI-assisted damage reporting, and real-time resource tracking.",
+  "requestFramePermissions": [
+    "camera",
+    "geolocation"
+  ],
+  "majorCapabilities": [
+    "AI-powered chatbot",
+    "Real-time disaster mapping",
+    "Infrastructure damage assessment",
+    "Emergency SOS system"
+  ]
+}

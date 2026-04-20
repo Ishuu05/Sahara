@@ -1,0 +1,121 @@
+{
+  "entities": {
+    "User": {
+      "title": "User Profile",
+      "description": "Stores user profile information, role, and preferences.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "name": { "type": "string" },
+        "email": { "type": "string" },
+        "role": { "type": "string", "enum": ["civilian", "government"] },
+        "phone": { "type": "string" },
+        "state": { "type": "string" },
+        "district": { "type": "string" },
+        "language": { "type": "string" },
+        "accessibilityPrefs": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "name", "role"]
+    },
+    "SOSAlert": {
+      "title": "SOS Alert",
+      "description": "Active emergency SOS requests from civilians.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "name": { "type": "string" },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "timestamp": { "type": "string", "format": "date-time" },
+        "status": { "type": "string", "enum": ["active", "resolved"] },
+        "district": { "type": "string" }
+      },
+      "required": ["uid", "lat", "lng", "status"]
+    },
+    "CivilianLocation": {
+      "title": "Civilian Location",
+      "description": "Real-time location sharing for civilians.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "name": { "type": "string" },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "timestamp": { "type": "string", "format": "date-time" },
+        "sosActive": { "type": "boolean" },
+        "district": { "type": "string" }
+      }
+    },
+    "Resource": {
+      "title": "Resource Allocation",
+      "description": "Tracking of food, water, medicine, etc.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "type": { "type": "string", "enum": ["Food", "Water", "Medicine", "Rescue Team", "Shelter"] },
+        "quantity": { "type": "number" },
+        "unit": { "type": "string" },
+        "district": { "type": "string" },
+        "status": { "type": "string", "enum": ["Pending", "In Transit", "Delivered", "Critical"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "InfrastructureReport": {
+      "title": "Infrastructure Damage Report",
+      "description": "Civilian reports of damaged bridges, roads, etc.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "submitterId": { "type": "string" },
+        "type": { "type": "string" },
+        "condition": { "type": "string" },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "imageUrl": { "type": "string" },
+        "aiAssessment": { "type": "object" },
+        "status": { "type": "string", "enum": ["pending", "inspected", "resolved"] },
+        "timestamp": { "type": "string", "format": "date-time" }
+      }
+    },
+    "Broadcast": {
+      "title": "Government Broadcast",
+      "description": "Emergency alerts issued by government officials.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "type": { "type": "string" },
+        "message": { "type": "string" },
+        "severity": { "type": "string", "enum": ["Low", "Medium", "High", "Critical"] },
+        "districts": { "type": "array", "items": { "type": "string" } },
+        "timestamp": { "type": "string", "format": "date-time" }
+      }
+    }
+  },
+  "firestore": {
+    "users/{userId}": {
+      "schema": "User",
+      "description": "User profile documents."
+    },
+    "sosAlerts/{alertId}": {
+      "schema": "SOSAlert",
+      "description": "Emergency SOS alerts."
+    },
+    "civilianLocations/{userId}": {
+      "schema": "CivilianLocation",
+      "description": "Current location of civilians."
+    },
+    "resources/{resourceId}": {
+      "schema": "Resource",
+      "description": "Resource tracking."
+    },
+    "infrastructureReports/{reportId}": {
+      "schema": "InfrastructureReport",
+      "description": "Infrastructure damage reports."
+    },
+    "broadcasts/{broadcastId}": {
+      "schema": "Broadcast",
+      "description": "Government emergency broadcasts."
+    }
+  }
+}
