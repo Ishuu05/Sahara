@@ -25,6 +25,21 @@ export const geminiService = {
   },
 
   /**
+   * General Prompt Execution
+   */
+  async generateResponse(prompt: string) {
+    const response = await ai.models.generateContent({
+      model: MODEL_NAME,
+      contents: prompt,
+      config: {
+        temperature: 0.7,
+      }
+    });
+
+    return response.text;
+  },
+
+  /**
    * AI Resource Redistribution Suggestions for Gov
    */
   async getResourceSuggestions(resourceData: any, disasterData: any) {

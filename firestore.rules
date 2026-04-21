@@ -6,79 +6,134 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
-    // Helper Primitives
+    // --- Helper Primitives ---
     function isSignedIn() { return request.auth != null; }
+    function isVerified() { return isSignedIn() && request.auth.token.email_verified == true; }
     function isOwner(userId) { return isSignedIn() && request.auth.uid == userId; }
-    function isVerified() { return request.auth.token.email_verified == true; }
     function incoming() { return request.resource.data; }
     function existing() { return resource.data; }
     function isValidId(id) { return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); }
     
+    // Auth tokens do NOT contain custom claims. We must look up the role from the users collection.
+    // get() lookups in rules bypass rules but are subject to same-project constraints.
     function isGov() {
       return isSignedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'government';
     }
 
-    // 1. Users Collection
-    match /users/{userId} {
-      function isValidUser(data) {
-        return data.keys().hasAll(['uid', 'name', 'role']) &&
-               data.uid is string && data.uid.size() <= 64 &&
-               data.name is string && data.name.size() <= 100 &&
-               data.role in ['civilian', 'government'] &&
-               data.email is string && data.email.size() <= 100;
-      }
+    // --- Validation Blueprints ---
 
-      allow read: if isSignedIn();
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'name', 'role', 'email']) &&
+             data.uid == request.auth.uid &&
+             data.name is string && data.name.size() <= 100 &&
+             data.email is string && data.email.size() <= 100 &&
+             data.role in ['civilian', 'government'];
+    }
+
+    function isValidSOS(data) {
+      return data.keys().hasAll(['uid', 'lat', 'lng', 'status', 'timestamp']) &&
+             data.uid == request.auth.uid &&
+             data.lat is number && data.lng is number &&
+             data.status in ['active', 'resolved'] &&
+             data.timestamp == request.time;
+    }
+
+    function isValidReport(data) {
+      return data.keys().hasAll(['submitterId', 'type', 'status', 'timestamp']) &&
+             data.submitterId == request.auth.uid &&
+             data.type is string && data.type.size() <= 100 &&
+             data.status == 'pending' &&
+             data.timestamp == request.time;
+    }
+
+    function isValidLocation(data) {
+      return data.keys().hasAll(['uid', 'coords', 'timestamp']) &&
+             data.uid == request.auth.uid &&
+             data.coords is list && data.coords.size() == 2 &&
+             data.coords[0] is number && data.coords[1] is number &&
+             data.timestamp == request.time;
+    }
+
+    function isValidBroadcast(data) {
+      return data.keys().hasAll(['message', 'severity', 'timestamp']) &&
+             data.message is string && data.message.size() <= 5000 &&
+             data.severity in ['Low', 'Medium', 'High', 'Critical'] &&
+             data.timestamp == request.time;
+    }
+
+    function isValidResource(data) {
+      return data.keys().hasAll(['type', 'quantity', 'status', 'updatedAt']) &&
+             data.type is string && data.type.size() <= 100 &&
+             data.quantity is number &&
+             data.status is string &&
+             data.updatedAt == request.time;
+    }
+
+    // --- Match Groups ---
+
+    // 1. Users
+    match /users/{userId} {
+      allow get: if isSignedIn();
+      allow list: if isGov();
       allow create: if isOwner(userId) && isValidUser(incoming());
-      allow update: if isOwner(userId) && isValidUser(incoming()) && 
+      allow update: if isOwner(userId) &&
+                    incoming().uid == existing().uid &&
+                    incoming().role == existing().role && // Role immutability
                     incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'state', 'district', 'language', 'accessibilityPrefs']);
     }
 
     // 2. SOS Alerts
     match /sosAlerts/{alertId} {
-      function isValidSOS(data) {
-        return data.keys().hasAll(['uid', 'lat', 'lng', 'status']) &&
-               data.uid == request.auth.uid &&
-               data.lat is number && data.lng is number &&
-               data.status in ['active', 'resolved'];
-      }
-
-      allow read: if isGov() || isOwner(resource.data.uid);
-      allow create: if isSignedIn() && isValidSOS(incoming()) && isValidId(alertId);
-      allow update: if (isOwner(existing().uid) || isGov()) && 
-                    incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+      allow list: if isGov() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow get: if isGov() || isOwner(resource.data.uid);
+      allow create: if isVerified() && isValidId(alertId) && isValidSOS(incoming());
+      allow update: if isValidId(alertId) && (
+        // Action: Resolved by User
+        (isOwner(existing().uid) && incoming().status == 'resolved' && incoming().diff(existing()).affectedKeys().hasOnly(['status'])) ||
+        // Action: Resolved by Gov
+        (isGov() && incoming().diff(existing()).affectedKeys().hasOnly(['status']))
+      );
     }
 
     // 3. Infrastructure Reports
     match /infrastructureReports/{reportId} {
-      function isValidReport(data) {
-        return data.keys().hasAll(['submitterId', 'type', 'status']) &&
-               data.submitterId == request.auth.uid &&
-               data.status == 'pending';
-      }
-
-      allow list: if isSignedIn() && (isGov() || resource.data.submitterId == request.auth.uid);
+      allow list: if isGov() || (isSignedIn() && resource.data.submitterId == request.auth.uid);
       allow get: if isSignedIn();
-      allow create: if isSignedIn() && isValidReport(incoming()) && isValidId(reportId);
-      allow update: if isGov() && incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+      allow create: if isVerified() && isValidId(reportId) && isValidReport(incoming());
+      allow update: if isGov() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'officialNotes']);
     }
 
-    // 4. Broadcasts
+    // 4. Civilian Locations
+    match /civilianLocations/{userId} {
+      allow list: if isGov();
+      allow get: if isGov() || isOwner(userId);
+      allow write: if isOwner(userId) && isValidId(userId) && isValidLocation(incoming());
+    }
+
+    // 5. Broadcasts
     match /broadcasts/{broadcastId} {
       allow read: if isSignedIn();
-      allow write: if isGov();
+      allow write: if isGov() && isValidId(broadcastId) && isValidBroadcast(incoming());
     }
-    
-    // 5. Active Disasters
-    match /activeDisasters/{disasterId} {
-      allow read: if isSignedIn();
-      allow write: if isGov();
-    }
-    
+
     // 6. Resources
     match /resources/{resourceId} {
       allow read: if isSignedIn();
-      allow write: if isGov();
+      allow write: if isGov() && isValidId(resourceId) && isValidResource(incoming());
+    }
+
+    // 7. Active Disasters
+    match /activeDisasters/{disasterId} {
+      allow read: if isSignedIn();
+      allow write: if isGov() && isValidId(disasterId);
+    }
+
+    // 8. Notifications
+    match /notifications/{notifyId} {
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow get: if isOwner(resource.data.userId);
+      allow update: if isOwner(existing().userId) && incoming().diff(existing()).affectedKeys().hasOnly(['read']);
+      allow create: if isGov();
     }
   }
 }

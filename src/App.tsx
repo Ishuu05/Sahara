@@ -12,6 +12,7 @@ import NewsScreen from './screens/civilian/NewsScreen';
 import ImageUploaderScreen from './screens/civilian/ImageUploaderScreen';
 import SOSScreen from './screens/civilian/SOSScreen';
 import GovReports from './screens/government/InfrastructureReportsScreen';
+import GovResources from './screens/government/GovResourcesScreen';
 
 function AppContent() {
   const { user, profile, loading, isAdmin } = useAuth();
@@ -39,7 +40,9 @@ function AppContent() {
       <Route path="/sos" element={user ? <SOSScreen /> : <Navigate to="/login" />} />
       
       {/* Government Routes */}
-      <Route path="/gov/reports" element={user && isAdmin ? <GovReports /> : <Navigate to="/" />} />
+      <Route path="/government/reports" element={user && isAdmin ? <GovReports /> : <Navigate to="/" />} />
+      <Route path="/government/resources" element={user && isAdmin ? <GovResources /> : <Navigate to="/" />} />
+      <Route path="/government/map" element={user && isAdmin ? <MapScreen /> : <Navigate to="/" />} />
     </Routes>
   );
 }
