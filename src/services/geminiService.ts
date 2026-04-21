@@ -73,5 +73,23 @@ export const geminiService = {
     });
 
     return JSON.parse(response.text || '{}');
+  },
+
+  /**
+   * Gemini-powered Multilingual Translation (Free)
+   * Replaces paid Google Translate API
+   */
+  async translate(text: string, targetLanguage: string) {
+    const prompt = `Translate the following text into ${targetLanguage}. Maintain the tone and urgency of the message. Return only the translated text without any explanations.\n\nText: ${text}`;
+
+    const response = await ai.models.generateContent({
+      model: MODEL_NAME,
+      contents: prompt,
+      config: {
+        temperature: 0.1,
+      }
+    });
+
+    return response.text;
   }
 };

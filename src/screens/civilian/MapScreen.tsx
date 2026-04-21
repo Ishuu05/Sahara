@@ -1,22 +1,52 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
+import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet';
+import L from 'leaflet';
 import { 
   ArrowLeft, 
   MapPin, 
   Navigation, 
   ShieldCheck, 
-  Package, 
   Hospital,
   Search,
   WifiOff,
 } from 'lucide-react';
 import { cn } from '../../lib/utils';
 
+// Fix for default Leaflet icon markers
+import icon from 'leaflet/dist/images/marker-icon.png';
+import iconShadow from 'leaflet/dist/images/marker-shadow.png';
+
+let DefaultIcon = L.icon({
+    iconUrl: icon,
+    shadowUrl: iconShadow,
+    iconSize: [25, 41],
+    iconAnchor: [12, 41]
+});
+
+L.Marker.prototype.options.icon = DefaultIcon;
+
+// Helper to center map
+function RecenterButton({ center }: { center: [number, number] }) {
+  const map = useMap();
+  return (
+    <button 
+      onClick={() => map.flyTo(center, 15)}
+      className="absolute bottom-6 right-6 z-[1000] p-3 bg-primary text-white rounded-2xl shadow-xl active:scale-95 transition-all"
+    >
+      <Navigation size={24} />
+    </button>
+  );
+}
+
 export default function MapScreen() {
   const navigate = useNavigate();
   const [filter, setFilter] = useState('all');
   const [offline, setOffline] = useState(!navigator.onLine);
+  
+  // Center: Varanasi, India
+  const center: [number, number] = [25.3176, 82.9739];
 
   useEffect(() => {
     const handleStatus = () => setOffline(!navigator.onLine);
@@ -29,15 +59,15 @@ export default function MapScreen() {
   }, []);
 
   const safeZones = [
-    { id: 1, name: 'Sankat Mochan Temple', type: 'Shelter', distance: '1.2 km', status: 'Safe' },
-    { id: 2, name: 'District Sports Complex', type: 'Evacuation Center', distance: '2.8 km', status: 'Full' },
-    { id: 3, name: 'City Hospital Wing B', type: 'Medical', distance: '0.8 km', status: 'Safe' },
+    { id: 1, name: 'Sankat Mochan Temple', type: 'Shelter', distance: '1.2 km', status: 'Safe', coords: [25.3000, 82.9900] as [number, number] },
+    { id: 2, name: 'District Sports Complex', type: 'Evacuation Center', distance: '2.8 km', status: 'Full', coords: [25.3300, 82.9600] as [number, number] },
+    { id: 3, name: 'City Hospital Wing B', type: 'Medical', distance: '0.8 km', status: 'Safe', coords: [25.3150, 82.9800] as [number, number] },
   ];
 
   return (
     <div className="flex flex-col h-screen bg-sahara-bg overflow-hidden relative">
       {/* Search Header */}
-      <div className="absolute top-0 left-0 right-0 z-20 p-6 pointer-events-none">
+      <div className="absolute top-0 left-0 right-0 z-[1000] p-6 pointer-events-none">
          <div className="flex flex-col gap-4">
             <div className="flex items-center gap-3 pointer-events-auto">
                <button onClick={() => navigate(-1)} className="p-3 bg-white card-shadow rounded-2xl text-textSecondary active:scale-95 transition-transform">
@@ -72,42 +102,49 @@ export default function MapScreen() {
 
       {/* Offline Banner */}
       {offline && (
-        <div className="absolute top-32 left-0 right-0 z-10 flex justify-center px-6">
+        <div className="absolute top-32 left-0 right-0 z-[1000] flex justify-center px-6">
            <div className="bg-amber-100/90 backdrop-blur-md border border-warning/30 text-amber-900 px-4 py-2 rounded-full text-xs font-bold flex items-center gap-2 card-shadow">
               <WifiOff size={14} /> Offline Mode — Using Cached Safe Zones
            </div>
         </div>
       )}
 
-      {/* Mock Map Area */}
-      <div className="flex-1 bg-slate-200 relative flex items-center justify-center p-20">
-         <div className="absolute inset-0 opacity-20 grayscale" style={{ 
-            backgroundImage: 'radial-gradient(#1A73E8 1px, transparent 1px)', 
-            backgroundSize: '24px 24px' 
-         }} />
-         
-         {/* Sample Pins */}
-         <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} className="absolute top-1/3 left-1/4">
-            <div className="bg-success text-white p-2 rounded-full card-shadow relative">
-                <ShieldCheck size={20} />
-                <div className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-2 h-2 bg-success rotate-45" />
-            </div>
-         </motion.div>
+      {/* Real Map Area (OpenStreetMap) */}
+      <div className="flex-1 relative z-0">
+         <MapContainer 
+            center={center} 
+            zoom={13} 
+            scrollWheelZoom={true} 
+            className="w-full h-full"
+            zoomControl={false}
+         >
+            <TileLayer
+              attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+              url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+            />
+            
+            {safeZones.map(zone => (
+              <Marker key={zone.id} position={zone.coords}>
+                 <Popup>
+                    <div className="p-1">
+                       <h4 className="font-bold text-sm">{zone.name}</h4>
+                       <p className="text-xs text-slate-500">{zone.type}</p>
+                       <div className={cn(
+                         "mt-2 px-2 py-0.5 rounded text-[10px] font-bold text-center",
+                         zone.status === 'Safe' ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700"
+                       )}>
+                         {zone.status === 'Safe' ? 'SAFE FOR ENTRY' : 'ZONE OVERCROWDED'}
+                       </div>
+                    </div>
+                 </Popup>
+              </Marker>
+            ))}
 
-         <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ delay: 0.1 }} className="absolute bottom-1/3 right-1/3">
-            <div className="bg-primary text-white p-2 rounded-full card-shadow relative">
-                <Package size={20} />
-                <div className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-2 h-2 bg-primary rotate-45" />
-            </div>
-         </motion.div>
+            <RecenterButton center={center} />
+         </MapContainer>
 
-         <div className="p-8 text-center opacity-30 select-none">
-            <MapPin size={120} className="mx-auto mb-4" />
-            <p className="font-bold text-xl uppercase tracking-widest text-slate-400">Tactical Overlay</p>
-         </div>
-
-         {/* Current Location */}
-         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2">
+         {/* Current Location UI Overlay (Tactical pulse) */}
+         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-[1001] pointer-events-none">
             <div className="relative">
                <div className="w-12 h-12 bg-primary/20 rounded-full animate-ping" />
                <div className="absolute inset-0 flex items-center justify-center">
@@ -118,14 +155,11 @@ export default function MapScreen() {
       </div>
 
       {/* Bottom Sheet Card */}
-      <div className="bg-white rounded-t-[40px] card-shadow px-6 pt-8 pb-10 mt-auto z-20">
+      <div className="bg-white rounded-t-[40px] card-shadow px-6 pt-8 pb-10 mt-auto z-[1002]">
          <div className="w-12 h-1.5 bg-divider rounded-full mx-auto mb-6" />
          
          <div className="flex items-center justify-between mb-6">
             <h2 className="text-xl font-bold">Recommended for You</h2>
-            <button className="p-2 bg-primary/10 text-primary rounded-xl">
-               <Navigation size={20} />
-            </button>
          </div>
 
          <div className="space-y-4">

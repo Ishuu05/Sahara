@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { collection, query, orderBy, onSnapshot, limit } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
+import { geminiService } from '../../services/geminiService';
 import { 
   ArrowLeft, 
   Newspaper, 
@@ -10,7 +11,9 @@ import {
   Package, 
   Truck,
   TrendingUp,
-  Clock
+  Clock,
+  Languages,
+  Loader2
 } from 'lucide-react';
 import { cn } from '../../lib/utils';
 
@@ -18,14 +21,27 @@ export default function NewsScreen() {
   const navigate = useNavigate();
   const [tab, setTab] = useState('Gov');
   const [alerts, setAlerts] = useState<any[]>([]);
+  const [translatingId, setTranslatingId] = useState<string | null>(null);
 
   useEffect(() => {
     const q = query(collection(db, 'broadcasts'), orderBy('timestamp', 'desc'), limit(10));
     const unsub = onSnapshot(q, (snap) => {
-      setAlerts(snap.docs.map(doc => ({ id: doc.id, ...doc.data() })));
+      setAlerts(snap.docs.map(doc => ({ id: doc.id, ...doc.data(), translatedMessage: null })));
     });
     return () => unsub();
   }, []);
+
+  const handleTranslate = async (id: string, text: string) => {
+    setTranslatingId(id);
+    try {
+      const translated = await geminiService.translate(text, 'Hindi');
+      setAlerts(prev => prev.map(a => a.id === id ? { ...a, translatedMessage: translated } : a));
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setTranslatingId(null);
+    }
+  };
 
   const tabs = [
     { id: 'Gov', label: 'Gov Alerts', icon: AlertCircle },
@@ -71,7 +87,7 @@ export default function NewsScreen() {
                       <div className={cn(
                         "px-2 py-1 rounded text-[10px] font-black uppercase tracking-widest",
                         alert.severity === 'Critical' ? "bg-red-100 text-red-600" : "bg-amber-100 text-amber-600"
-                      )}>
+                       )}>
                         {alert.severity} ALERT
                       </div>
                       <div className="flex items-center gap-1 text-[10px] text-textSecondary opacity-60">
@@ -79,10 +95,27 @@ export default function NewsScreen() {
                       </div>
                    </div>
                    <h3 className="font-bold text-base mb-2">{alert.type || 'Emergency Broadcast'}</h3>
-                   <p className="text-sm leading-relaxed text-textPrimary">{alert.message}</p>
+                   <div className="space-y-3">
+                      <p className="text-sm leading-relaxed text-textPrimary">{alert.message}</p>
+                      {alert.translatedMessage && (
+                        <div className="p-3 bg-sahara-bg rounded-xl border border-divider">
+                           <p className="text-xs font-bold text-primary mb-1 flex items-center gap-2">
+                             <Languages size={14} /> Hindi Translation
+                           </p>
+                           <p className="text-sm leading-relaxed">{alert.translatedMessage}</p>
+                        </div>
+                      )}
+                   </div>
                    <div className="mt-4 pt-4 border-t border-divider flex items-center justify-between">
-                      <span className="text-[10px] font-semibold text-textSecondary">Issued for: {alert.districts?.join(', ') || 'All Regions'}</span>
-                      <button className="text-[10px] font-bold text-primary hover:underline">Know More</button>
+                      <span className="text-[10px] font-semibold text-textSecondary max-w-[60%]">Issued for: {alert.districts?.join(', ') || 'All Regions'}</span>
+                      <button 
+                        onClick={() => handleTranslate(alert.id, alert.message)}
+                        disabled={translatingId === alert.id}
+                        className="text-[10px] font-bold text-primary flex items-center gap-1 hover:underline disabled:opacity-50"
+                      >
+                        {translatingId === alert.id ? <Loader2 size={12} className="animate-spin" /> : <Languages size={12} />}
+                        {alert.translatedMessage ? 'Update Translation' : 'Translate to Hindi'}
+                      </button>
                    </div>
                 </div>
               )) : (
