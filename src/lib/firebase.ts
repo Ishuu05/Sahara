@@ -12,7 +12,7 @@ if (!getApps().length) {
   app = getApps()[0];
 }
 
-export const db = getFirestore(app);
+export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
 export const storage = getStorage(app);
 

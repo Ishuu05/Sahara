@@ -62,7 +62,7 @@ export default function RegisterScreen() {
         <div className="bg-primary p-2 rounded-xl mb-3 text-white">
           <HeartHandshake size={32} />
         </div>
-        <h1 className="text-2xl font-bold text-primary">Join Sahara</h1>
+        <h1 className="text-2xl font-bold text-primary">Sign Up for Sahara</h1>
       </div>
 
       <div className="w-full max-w-md bg-white rounded-2xl p-6 mb-10 card-shadow">
@@ -204,7 +204,7 @@ export default function RegisterScreen() {
               loading && "opacity-70 cursor-not-allowed"
             )}
           >
-            {loading ? <Loader2 className="animate-spin" /> : "Complete Registration"}
+            {loading ? <Loader2 className="animate-spin" /> : "Sign Up"}
           </button>
         </form>
 

@@ -1,9 +1,10 @@
 {
-  "apiKey": "placeholder-dev-key",
-  "authDomain": "sahara-dev.firebaseapp.com",
-  "projectId": "sahara-dev",
-  "storageBucket": "sahara-dev.firebasestorage.app",
-  "messagingSenderId": "0000000000",
-  "appId": "1:0000000000:web:0000000000",
-  "measurementId": "G-0000000000"
+  "projectId": "gen-lang-client-0864767688",
+  "appId": "1:264640532377:web:76013b4a18d2b88907cd08",
+  "apiKey": "AIzaSyDC-mmA30zK0dvYSVJuR57ULK3_IwpfwZU",
+  "authDomain": "gen-lang-client-0864767688.firebaseapp.com",
+  "firestoreDatabaseId": "ai-studio-4347abb7-a527-42b7-9dd9-60cd0c08c04a",
+  "storageBucket": "gen-lang-client-0864767688.firebasestorage.app",
+  "messagingSenderId": "264640532377",
+  "measurementId": ""
 }
